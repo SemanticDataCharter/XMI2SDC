@@ -85,7 +85,7 @@ Please report security vulnerabilities if you discover:
 
 **Do NOT report security vulnerabilities through public GitHub issues.**
 
-Instead, please report via email or private message to the repository maintainer.
+Instead, report privately through GitHub's private vulnerability reporting: open this repository's Security tab and choose "Report a vulnerability" (https://github.com/SemanticDataCharter/XMI2SDC/security/advisories/new). Do not send a report by email.
 
 ### What to Include
 
