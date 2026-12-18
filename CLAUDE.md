@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 XMI2SDC is an **agentic XMI/UML to SDC4 data model converter**. It uses a multi-agent pipeline built on the Google Agent Development Kit (ADK) to parse UML models exported from Sparx Enterprise Architect, MagicDraw, and other tools, then convert them into SDC4-compliant data models via the SDCStudio Assembly API.
 
-**Version**: 4.1.0
+**Version**: see `version` in `pyproject.toml`
 **License**: Apache-2.0 (Copyright 2026 Axius SDC, Inc.)
 
 Built for **air-gapped, self-hosted** environments. No cloud dependencies required.
@@ -76,10 +76,10 @@ pytest
 pytest --cov=xmi2sdc --cov-report=term-missing
 
 # Specific test file
-pytest tests/toolsets/test_parser_tools.py
+pytest tests/toolsets/test_parser.py
 
 # Specific test
-pytest tests/toolsets/test_parser_tools.py::test_function_name
+pytest tests/toolsets/test_parser.py::test_function_name
 ```
 
 ### Linting

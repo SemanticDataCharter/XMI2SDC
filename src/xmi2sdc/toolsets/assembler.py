@@ -15,6 +15,7 @@ import httpx
 from google.adk.tools import FunctionTool
 from google.adk.tools.base_toolset import BaseToolset
 
+from xmi2sdc.common.approval import approval_headers, check_read_403, check_spend_403
 from xmi2sdc.common.audit import AuditLogger
 from xmi2sdc.common.cache import CacheManager
 from xmi2sdc.common.config import XMI2SDCConfig
@@ -219,6 +220,7 @@ class SdcAssemblerToolset(BaseToolset):
         title: str,
         description: str,
         assembly_tree: dict,
+        approval_id: str = "",
     ) -> dict:
         """Submit an assembly request to the SDCStudio Assembly API.
 
@@ -226,6 +228,12 @@ class SdcAssemblerToolset(BaseToolset):
             title: Title for the new data model.
             description: Description for the new data model.
             assembly_tree: Nested tree from build_assembly_tree.
+            approval_id: Empty unless an earlier call with these same arguments was
+                refused with ApprovalRequiredError: the cost was above what the API
+                key may spend without the person's approval. Once the person has
+                approved it on the page the error names, call again with the same
+                title, description and assembly_tree and the error's approval_id.
+                It spends once.
 
         Returns:
             Dict with ``status``, ``data_source_ct_id``, and API response data.
@@ -233,14 +241,22 @@ class SdcAssemblerToolset(BaseToolset):
         Raises:
             AssemblyApiError: On 400 or other unexpected API errors.
             InsufficientFundsError: On HTTP 402 (not enough credits).
+            ApprovalRequiredError: On HTTP 403 ``approval_required`` or
+                ``approval_pending``: the cost needs the person's approval; nothing
+                was spent.
+            ApprovalEndedError: On HTTP 403 when the approval sent was denied, used,
+                mismatched or expired; nothing was spent.
+            ApiKeyRefusedError: On any other HTTP 403: SDCStudio refuses the API key
+                for this call, such as a run key or a key past its spending limit.
         """
         start = time.monotonic()
+        sent_approval = approval_headers(approval_id)
 
         base_url = self._config.sdcstudio.base_url.rstrip("/")
         url = f"{base_url}/api/v1/dmgen/assemble/"
         token = self._config.sdcstudio.api_key
 
-        headers: Dict[str, str] = {"Content-Type": "application/json"}
+        headers: Dict[str, str] = {"Content-Type": "application/json", **sent_approval}
         if token:
             headers["Authorization"] = f"Token {token}"
 
@@ -253,20 +269,23 @@ class SdcAssemblerToolset(BaseToolset):
         async with httpx.AsyncClient(timeout=30.0) as client:
             response = await client.post(url, json=body, headers=headers)
 
+        # A 403 is an approval to ask for, an approval that ended, or a refused key.
+        check_spend_403(response, base_url)
+
         result: Dict[str, Any]
         if response.status_code == 402:
             # The server already writes a good sentence, quoted in credits.
             # Use it rather than prefixing our own and dumping raw JSON.
             try:
-                body = response.json()
+                said = response.json()
             except ValueError:
-                body = {}
+                said = {}
             raise InsufficientFundsError(
-                body.get("error")
-                or body.get("detail")
+                said.get("error")
+                or said.get("detail")
                 or f"Insufficient credits: {response.text}",
-                estimated_cost_credits=body.get("estimated_cost_credits"),
-                balance_credits=body.get("balance_credits"),
+                estimated_cost_credits=said.get("estimated_cost_credits"),
+                balance_credits=said.get("balance_credits"),
             )
         elif response.status_code == 400:
             raise AssemblyApiError(f"Assembly validation error: {response.text}")
@@ -312,6 +331,7 @@ class SdcAssemblerToolset(BaseToolset):
 
         Raises:
             AssemblyApiError: On timeout or terminal error states.
+            ApiKeyRefusedError: On HTTP 403: SDCStudio refuses the API key for this read.
         """
         start = time.monotonic()
 
@@ -335,6 +355,11 @@ class SdcAssemblerToolset(BaseToolset):
                     )
 
                 response = await client.get(url, headers=headers)
+                check_read_403(
+                    response,
+                    f"the status of data source {data_source_ct_id} (the assembly request "
+                    "was already accepted)",
+                )
                 if response.status_code != 200:
                     raise AssemblyApiError(
                         f"Poll request failed with status {response.status_code}: "
