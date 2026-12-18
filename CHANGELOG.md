@@ -8,6 +8,8 @@ MAJOR = SDC Reference Model generation (4), MINOR = features, PATCH = fixes.
 
 ## [Unreleased]
 
+## [4.2.0] - 2026-12-18
+
 ### Changed
 
 - **An assembly that waits for approval says so** (SDCStudio 4.34.0). When `execute_assembly` costs more than the
