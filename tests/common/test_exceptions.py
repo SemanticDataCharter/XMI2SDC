@@ -66,3 +66,31 @@ class TestExceptionIndependence:
 
     def test_mapping_not_assembly(self):
         assert not issubclass(MappingError, AssemblyError)
+
+
+class TestApprovalExceptions:
+    """The 403 answers from SDCStudio 4.34.0 are AssemblyErrors."""
+
+    def test_approval_required_carries_its_fields(self):
+        from xmi2sdc.common.exceptions import ApprovalRequiredError
+
+        exc = ApprovalRequiredError(
+            "needs approval",
+            approval_url="https://s.test/approve/x/",
+            approval_id="x",
+            estimated_cost_credits=6000,
+            pending=True,
+        )
+        assert isinstance(exc, AssemblyError)
+        assert exc.approval_url == "https://s.test/approve/x/"
+        assert exc.approval_id == "x"
+        assert exc.estimated_cost_credits == 6000
+        assert exc.pending is True
+
+    def test_ended_and_refused_are_api_errors(self):
+        from xmi2sdc.common.exceptions import ApiKeyRefusedError, ApprovalEndedError
+
+        ended = ApprovalEndedError("expired", error_type="approval_expired")
+        refused = ApiKeyRefusedError("run key", error_type="")
+        assert isinstance(ended, AssemblyApiError) and ended.error_type == "approval_expired"
+        assert isinstance(refused, AssemblyApiError) and refused.error_type == ""

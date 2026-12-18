@@ -160,6 +160,10 @@ When you connect an MCP server, the client sees only that agent's tools:
 | `xmi2sdc-mapper` | `map_model`, `resolve_associations`, `generate_mapping_report` |
 | `xmi2sdc-assembler` | `build_assembly_tree`, `execute_assembly`, `poll_status` |
 
+The assembler needs `sdcstudio.api_key` set to an SDCStudio **build key** (`sdcstudio_build_...`) from Settings, API Keys. A run key (`sdcstudio_run_...`) is refused on the REST API, and `execute_assembly` says so.
+
+`execute_assembly` takes an optional `approval_id`. When an assembly costs more than the key may spend without the person's approval (SDCStudio 4.34.0+), the call fails with `ApprovalRequiredError`, nothing is spent, and the error names the approval page and the `approval_id`. Once the person has approved, call `execute_assembly` again with the same `title`, `description` and `assembly_tree` and the `approval_id`; it spends once.
+
 ---
 
 ## Use-Case Matrix

@@ -294,7 +294,10 @@ async def _run_convert(config, xmi_file: str, model_name: str | None, output: st
     "--api-key",
     default=None,
     envvar="SDCSTUDIO_API_KEY",
-    help="SDCStudio API key.  [env: SDCSTUDIO_API_KEY]",
+    help=(
+        "SDCStudio build key (sdcstudio_build_...) from Settings, API Keys; "
+        "a run key is refused.  [env: SDCSTUDIO_API_KEY]"
+    ),
 )
 @click.option(
     "--base-url",
@@ -307,6 +310,15 @@ async def _run_convert(config, xmi_file: str, model_name: str | None, output: st
     show_default=True,
     help="Polling timeout in seconds.",
 )
+@click.option(
+    "--approval-id",
+    default="",
+    help=(
+        "The approval_id SDCStudio gave when this assembly needed the person's approval. "
+        "Once approved, rerun the same command (same mapping file, title and description) "
+        "with it."
+    ),
+)
 @click.pass_context
 def assemble(
     ctx: click.Context,
@@ -316,9 +328,11 @@ def assemble(
     api_key: str | None,
     base_url: str | None,
     timeout: int,
+    approval_id: str,
 ) -> None:
     """Submit a mapping plan to the SDCStudio Assembly API."""
     from xmi2sdc.common.config import load_config
+    from xmi2sdc.common.exceptions import ApprovalRequiredError, AssemblyError
 
     try:
         config = load_config(ctx.obj["config_path"])
@@ -333,10 +347,22 @@ def assemble(
 
     if not config.sdcstudio.api_key:
         raise click.ClickException(
-            "API key required. Use --api-key or set SDCSTUDIO_API_KEY env var."
+            "API key required: a build key from SDCStudio's Settings, API Keys. "
+            "Use --api-key or set SDCSTUDIO_API_KEY env var."
         )
 
-    asyncio.run(_run_assemble(config, mapping_json, title, description, timeout))
+    try:
+        asyncio.run(_run_assemble(config, mapping_json, title, description, timeout, approval_id))
+    except ApprovalRequiredError as exc:
+        hint = (
+            f" From this command line: rerun the same command (same mapping file, --title "
+            f"and --description) with --approval-id {exc.approval_id}."
+            if exc.approval_id
+            else ""
+        )
+        raise click.ClickException(f"{exc}{hint}") from exc
+    except AssemblyError as exc:
+        raise click.ClickException(str(exc)) from exc
 
 
 async def _run_assemble(
@@ -345,6 +371,7 @@ async def _run_assemble(
     title: str,
     description: str,
     timeout: int,
+    approval_id: str = "",
 ) -> None:
     """Run the build → assemble → poll pipeline."""
     from xmi2sdc.toolsets.assembler import SdcAssemblerToolset
@@ -363,7 +390,7 @@ async def _run_assemble(
 
     # Submit to Assembly API
     click.echo(f"Submitting to {config.sdcstudio.base_url}...")
-    result = await assembler.execute_assembly(title, description, tree)
+    result = await assembler.execute_assembly(title, description, tree, approval_id=approval_id)
     ct_id = result.get("data_source_ct_id", "")
     status = result.get("status", "")
     click.echo(f"  Status: {status}")
