@@ -45,7 +45,12 @@ def create_assembler_agent(
             "3. If status is 'processing', call poll_status with the ct_id\n"
             "4. Report the final result to the user\n\n"
             "All components are new (mint mode). The API returns HTTP 202 for "
-            "async processing. Poll every 5 seconds until completion."
+            "async processing. Poll every 5 seconds until completion.\n\n"
+            "If execute_assembly raises ApprovalRequiredError, nothing was spent: give "
+            "the person its approval page, and once they say they approved, call "
+            "execute_assembly again with the same title, description and tree and its "
+            "approval_id. If SDCStudio refuses the API key (a run key, or a key past its "
+            "spending limit), report the error to the person and stop."
         ),
         tools=[SdcAssemblerToolset(config=config)],
     )

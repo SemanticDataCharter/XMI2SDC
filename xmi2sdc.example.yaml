@@ -1,6 +1,7 @@
 sdcstudio:
   base_url: "http://localhost:8000"
-  api_key: "${SDC_API_KEY}"          # Set env var or replace with token
+  api_key: "${SDC_API_KEY}"          # A build key (sdcstudio_build_...) from SDCStudio
+                                     # Settings, API Keys; a run key is refused
 
 cache:
   root: ".xmi2sdc-cache"

@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html):
 MAJOR = SDC Reference Model generation (4), MINOR = features, PATCH = fixes.
 
+## [Unreleased]
+
+### Changed
+
+- **An assembly that waits for approval says so** (SDCStudio 4.34.0). When `execute_assembly` costs more than the
+  API key may spend without the person's approval, SDCStudio answers 403 `approval_required` and spends nothing.
+  XMI2SDC reported "Unexpected status 403"; it now raises `ApprovalRequiredError` with the approval page, the
+  `approval_id` and the cost. The page is offered as a link only when it is on the configured SDCStudio `base_url`.
+  Once the person approves, the same call with `approval_id` (`xmi2sdc assemble ... --approval-id <id>`) sends the
+  `SDC-Approval` header and spends once. A denied, used, mismatched or expired approval raises
+  `ApprovalEndedError` saying which. The Assembler agent is told to give the person the page and call again once
+  approved.
+- **A key SDCStudio refuses says why.** A run key (`sdcstudio_run_...`), an older key for a hosted AI platform, or a
+  key past its spending limit raises `ApiKeyRefusedError` with the server's words, quoted, and says to make a build
+  key. Polling the data source with a refused key says the same instead of a bare status.
+- `xmi2sdc assemble` reports these errors, and the other assembly errors, as a message instead of a traceback.
+- **Docs:** the README, the example config, `--api-key` help and the MCP guide say to make a **build key** in
+  SDCStudio under Settings, API Keys, and that a run key is refused. The README has a section on approvals.
+
 ## [4.1.2] - 2026-10-25
 
 ### Security

@@ -41,7 +41,7 @@ Built for **air-gapped, self-hosted** environments. No cloud dependencies requir
 
 - **Python 3.11+**
 - **An LLM endpoint** reachable via [litellm](https://github.com/BerriAI/litellm), a frontier-model API key or a local model, for the LLM-assisted analysis and edge-case mapping steps.
-- **For `assemble` only:** a reachable **SDCStudio Assembly API** (the hosted [sdcstudio.axius-sdc.com](https://sdcstudio.axius-sdc.com/) or a self-hosted instance) plus an API key via `SDCSTUDIO_API_KEY` (or `--api-key`).
+- **For `assemble` only:** a reachable **SDCStudio Assembly API** (the hosted [sdcstudio.axius-sdc.com](https://sdcstudio.axius-sdc.com/) or a self-hosted instance) plus an SDCStudio **build key** (`sdcstudio_build_...`, made in SDCStudio under Settings, API Keys) via `SDCSTUDIO_API_KEY` (or `--api-key`). A run key (`sdcstudio_run_...`) does not work here: it is for an app you deploy, and SDCStudio refuses it on the REST API that `assemble` calls. An assembly that costs more than the key's approval threshold waits for your approval; see [Approvals](#approvals).
 
 `convert` (parse + map to a mapping plan) runs fully standalone; only `assemble` needs SDCStudio access.
 
@@ -94,6 +94,7 @@ ollama pull qwen2.5:7b-instruct
 
 ```bash
 xmi2sdc convert FILE       # Parse XMI and produce SDC4 mapping plan
+xmi2sdc assemble FILE      # Submit mapping plan to SDCStudio Assembly API (build key)
 xmi2sdc serve --mcp AGENT  # Start MCP stdio server for an agent toolset
 xmi2sdc info               # Display config summary and agent inventory
 xmi2sdc validate-config    # Validate configuration file
@@ -121,6 +122,20 @@ output:
 ```
 
 Environment variables in `${VAR}` syntax are substituted at load time. Missing variables cause an immediate error (fail closed).
+
+`api_key` is an SDCStudio **build key** (`sdcstudio_build_...`) from Settings, API Keys. A run key (`sdcstudio_run_...`) is refused on the REST API. An older `sdcs_...` key made for your own tools keeps working; an older key made for a hosted AI platform is refused.
+
+### Approvals
+
+`assemble` spends from the wallet of the API key's owner. Since SDCStudio 4.34.0, a build key's charge above the key's approval threshold (5,000 credits on a new key) is not made: SDCStudio answers HTTP 403 `approval_required` and nothing is spent. XMI2SDC raises `ApprovalRequiredError` with the approval page, the `approval_id` and the cost. The approval page is offered as a link only when it is on the configured `base_url`; otherwise it is quoted and named as not on that host.
+
+Once the person has approved, signed in to SDCStudio, make the same call again with the approval id:
+
+```bash
+xmi2sdc assemble mapping_plan.json --title "Lab" --approval-id <approval_id>
+```
+
+Use the same mapping file, `--title` and `--description`: SDCStudio binds the approval to the request, so a changed one is refused (`approval_mismatch`), and an approval spends once (`approval_used`). A denied, used, mismatched or expired approval raises `ApprovalEndedError` saying which; nothing is spent. Any other 403 raises `ApiKeyRefusedError` with the server's words: a run key, an older key for a hosted AI platform, a key past its spending limit (`key_spend_limit`), or a key without the scope.
 
 ## Supported Dialects
 
